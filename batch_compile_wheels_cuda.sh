@@ -14,13 +14,14 @@ Usage:
 Options:
   --out DIR             Output directory passed to build_wheel_cuda.sh. Default: wheels
   --arch-list LIST      TORCH_CUDA_ARCH_LIST passed to build_wheel_cuda.sh.
-  --dry-run             Print the 225 build commands without running them.
+  --dry-run             Print the 325 build commands without running them.
   --keep-going          Accepted for compatibility. This is now the default.
   --fail-fast           Stop immediately after the first failed build.
   -h, --help            Show this help message.
 
-This script enumerates the 225 Linux x86_64 CUDA torch wheels found in the
-official PyTorch wheel indexes from torch 2.4.0 through 2.12.1.
+This script enumerates the 325 Linux x86_64 CUDA torch wheels found in the
+official PyTorch wheel index from torch 2.3.0 through 2.15.0
+(https://download.pytorch.org/whl/torch/, read on 2026-12-07; no free-threaded Python).
 EOF
 }
 
@@ -75,6 +76,10 @@ if [[ ! -x "$BUILD_SCRIPT" ]]; then
 fi
 
 MATRIX=(
+    "2.3.0|11.8|3.8 3.9 3.10 3.11 3.12"
+    "2.3.0|12.1|3.8 3.9 3.10 3.11 3.12"
+    "2.3.1|11.8|3.8 3.9 3.10 3.11 3.12"
+    "2.3.1|12.1|3.8 3.9 3.10 3.11 3.12"
     "2.4.0|11.8|3.8 3.9 3.10 3.11 3.12"
     "2.4.0|12.1|3.8 3.9 3.10 3.11 3.12"
     "2.4.0|12.4|3.8 3.9 3.10 3.11 3.12"
@@ -117,9 +122,23 @@ MATRIX=(
     "2.11.0|13.0|3.10 3.11 3.12 3.13 3.14"
     "2.12.0|12.6|3.10 3.11 3.12 3.13 3.14"
     "2.12.0|13.0|3.10 3.11 3.12 3.13 3.14"
+    "2.12.0|13.2|3.10 3.11 3.12 3.13 3.14"
     "2.12.1|12.6|3.10 3.11 3.12 3.13 3.14"
     "2.12.1|12.9|3.10 3.11 3.12 3.13 3.14"
     "2.12.1|13.0|3.10 3.11 3.12 3.13 3.14"
+    "2.12.1|13.2|3.10 3.11 3.12 3.13 3.14"
+    "2.13.0|12.6|3.10 3.11 3.12 3.13 3.14 3.15"
+    "2.13.0|12.9|3.10 3.11 3.12 3.13 3.14 3.15"
+    "2.13.0|13.0|3.10 3.11 3.12 3.13 3.14 3.15"
+    "2.13.0|13.2|3.10 3.11 3.12 3.13 3.14 3.15"
+    "2.14.0|12.6|3.10 3.11 3.12 3.13 3.14 3.15"
+    "2.14.0|13.0|3.10 3.11 3.12 3.13 3.14 3.15"
+    "2.14.0|13.2|3.10 3.11 3.12 3.13 3.14 3.15"
+    "2.14.1|12.6|3.10 3.11 3.12 3.13 3.14 3.15"
+    "2.14.1|13.0|3.10 3.11 3.12 3.13 3.14 3.15"
+    "2.14.1|13.2|3.10 3.11 3.12 3.13 3.14 3.15"
+    "2.15.0|13.2|3.11 3.12 3.13 3.14 3.15"
+    "2.15.0|13.4|3.11 3.12 3.13 3.14 3.15"
 )
 
 build_args=()
@@ -136,8 +155,8 @@ for row in "${MATRIX[@]}"; do
 done
 
 echo "Total wheel builds: $total"
-if [[ "$total" -ne 225 ]]; then
-    echo "Internal matrix error: expected 225 builds." >&2
+if [[ "$total" -ne 325 ]]; then
+    echo "Internal matrix error: expected 325 builds." >&2
     exit 1
 fi
 

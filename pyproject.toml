@@ -1,34 +1,45 @@
 [build-system]
+# Needed to build the wheel from source: torch provides the helpers that compile the C++/CUDA extension.
 requires = [
-    "setuptools>=64",
-    "wheel",
+    "setuptools",
     "torch",
-    "numpy",
-    "plyfile",
-    "trimesh",
-    "tqdm",
-    "zstandard",
-    "easydict"
 ]
 build-backend = "setuptools.build_meta"
 
 
 [project]
 name = "o_voxel"
+version = "0.0.2"
 description = "All about voxel."
 requires-python = ">=3.8"
 authors = [
     { name = "Jianfeng Xiang", email = "belljig@outlook.com" }
 ]
+# Needed to import o_voxel and to convert meshes to voxels.
 dependencies = [
     "torch",
     "numpy",
-    "plyfile",
     "trimesh",
+    "Pillow",
     "tqdm",
+    "plyfile",
     "zstandard",
     "easydict",
+]
+
+[project.optional-dependencies]
+# Only needed by o_voxel.postprocess.to_glb, which exports a textured GLB model.
+postprocess = [
     "cumesh @ git+https://github.com/JeffreyXiang/CuMesh.git",
     "flex_gemm @ git+https://github.com/JeffreyXiang/FlexGEMM.git",
+    "nvdiffrast",
+    "opencv-python-headless",
 ]
-dynamic = ["version"]
+
+
+[tool.setuptools]
+packages = [
+    "o_voxel",
+    "o_voxel.convert",
+    "o_voxel.io",
+]

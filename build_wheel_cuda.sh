@@ -84,6 +84,7 @@ python_cp_tag() {
     3.12) echo "cp312" ;;
     3.13) echo "cp313" ;;
     3.14) echo "cp314" ;;
+    3.15) echo "cp315" ;;
     *)
         echo "Unsupported Python version: $1" >&2
         echo "Add a Python tag mapping in python_cp_tag()." >&2
@@ -114,6 +115,13 @@ docker_image_for_cuda() {
         ;;
     13.0)
         echo "nvidia/cuda:13.0.0-devel-ubuntu22.04"
+        ;;
+    13.2)
+        echo "nvidia/cuda:13.2.0-devel-ubuntu22.04"
+        ;;
+    13.4)
+        # 13.4.0 was never published; 13.4.3 is the 13.4 image for ubuntu22.04
+        echo "nvidia/cuda:13.4.3-devel-ubuntu22.04"
         ;;
     *)
         echo "Unsupported CUDA version: $1" >&2
@@ -158,9 +166,23 @@ default_arch_list_for_torch_cuda() {
             ;;
         esac
         ;;
-    13.0)
+    13.0 | 13.2)
         case "$torch_mm" in
-        2.9 | 2.10 | 2.11 | 2.12 | 2.13 | 2.14)
+        2.9 | 2.10 | 2.11 | 2.12 | 2.13 | 2.14 | 2.15)
+            echo "7.5;8.0;8.6;8.7;8.9;9.0;10.0;10.3;11.0;12.0;12.1+PTX"
+            ;;
+        *)
+            echo "7.5;8.0;8.6;8.7;8.9;9.0+PTX"
+            ;;
+        esac
+        ;;
+    13.4)
+        case "$torch_mm" in
+        2.14 | 2.15)
+            # The compiler of CUDA 13.4 adds sm_107, and PyTorch accepts the name 10.7 from 2.14 on
+            echo "7.5;8.0;8.6;8.7;8.9;9.0;10.0;10.3;10.7;11.0;12.0;12.1+PTX"
+            ;;
+        2.9 | 2.10 | 2.11 | 2.12 | 2.13)
             echo "7.5;8.0;8.6;8.7;8.9;9.0;10.0;10.3;11.0;12.0;12.1+PTX"
             ;;
         *)
@@ -189,7 +211,14 @@ TORCH_CUDA_TAG="$(torch_cuda_tag "$CUDA_VERSION")"
 PYTHON_TAG="$(python_cp_tag "$PYTHON_VERSION")"
 TORCH_INDEX_URL="https://download.pytorch.org/whl/$TORCH_CUDA_TAG"
 DOCKER_IMAGE="$(docker_image_for_cuda "$CUDA_VERSION")"
-OVOXEL_VERSION="0.0.1+torch${TORCH_VERSION}.${TORCH_CUDA_TAG}"
+# The version is declared once, in pyproject.toml. Every wheel gets it with the PyTorch and CUDA
+# version appended, so that wheels built for different PyTorch versions have different file names.
+BASE_VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$REPO_DIR/pyproject.toml")"
+if [[ -z "$BASE_VERSION" ]]; then
+    echo "Could not read the version from $REPO_DIR/pyproject.toml" >&2
+    exit 1
+fi
+OVOXEL_VERSION="${BASE_VERSION}+torch${TORCH_VERSION}.${TORCH_CUDA_TAG}"
 if [[ -z "$ARCH_LIST" ]]; then
     ARCH_LIST="$(default_arch_list_for_torch_cuda "$TORCH_VERSION" "$CUDA_VERSION")"
 fi
@@ -284,14 +313,21 @@ cd /tmp/build/o-voxel
 rm -rf build dist wheels *.egg-info __pycache__
 find . -name __pycache__ -type d -prune -exec rm -rf {} +
 
+# Only in this copy: the version of the wheel carries the PyTorch and CUDA version
+sed -i "s/^version = \".*\"$/version = \"${OVOXEL_VERSION}\"/" pyproject.toml
+grep -Fxq "version = \"${OVOXEL_VERSION}\"" pyproject.toml || {
+    echo "Could not set the version in pyproject.toml" >&2
+    exit 1
+}
+
 export MAX_JOBS="$(nproc)"
 export FORCE_CUDA=1
 
 python -m pip wheel . --no-deps --no-build-isolation -w /wheelhouse
 
 chown -R "$HOST_UID:$HOST_GID" /wheelhouse
-echo "Built wheels:"
-ls -lh /wheelhouse/*.whl
+echo "Built wheel:"
+ls -lh /wheelhouse/o_voxel-"${OVOXEL_VERSION}"-*.whl
 IN_CONTAINER
 
 echo "Wheel output directory: $OUT_DIR"
