@@ -82,6 +82,16 @@ The vertex distance is the distance between the dual vertex of a voxel and the o
 
 ## Installation
 
+### Install a prebuilt wheel
+
+Prebuilt wheels for many combinations of Python, PyTorch and CUDA are attached to the [releases](https://github.com/quantaji/o-voxel-gpu/releases) and listed on [one page](https://quantaji.github.io/o-voxel-gpu/). A wheel only works with the exact PyTorch and CUDA version it was built for, so the command below reads both from the installed PyTorch and asks pip for that wheel.
+
+```bash
+VERSION=0.0.2
+TORCH=$(python -c "import torch; print(torch.__version__.split('+')[0] + '.cu' + torch.version.cuda.replace('.', ''))")
+pip install "o_voxel==$VERSION+torch$TORCH" -f https://quantaji.github.io/o-voxel-gpu/
+```
+
 ### Build a CUDA wheel
 
 ```bash
