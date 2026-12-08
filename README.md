@@ -24,7 +24,7 @@ Matching the CPU voxel by voxel needs care with rounding. One important case is 
 
 ## CUDA Performance
 
-We compare version 0.0.2 of this repository with version 0.0.1 and with [`yuyujunjun/o-voxel-gpu`](https://github.com/yuyujunjun/o-voxel-gpu), and we use the CPU implementation of TRELLIS.2 as the reference. All numbers come from one run on an NVIDIA GeForce RTX 4090 with PyTorch 2.14.1 and CUDA 13.0. Every method uses a face weight of 1.0, a boundary weight of 0.2 and a regularization weight of 0.01.
+We compare version 0.0.2 of this repository with version 0.0.1 and with [`yuyujunjun/o-voxel-gpu`](https://github.com/yuyujunjun/o-voxel-gpu), and we use the CPU implementation of TRELLIS.2 as the reference. All numbers come from runs on an NVIDIA GeForce RTX 4090 with PyTorch 2.14.1 and CUDA 13.0. Every method uses a face weight of 1.0, a boundary weight of 0.2 and a regularization weight of 0.01.
 
 - `yuyujunjun`: `yuyujunjun/o-voxel-gpu` at commit `fa9ae23`, called with `return_voxel_only=False`.
 - `0.0.1`: this repository at tag `v0.0.1` (commit `e477c69`).
@@ -34,7 +34,7 @@ We use three inputs.
 
 - **Test mesh**: a mesh with 280,333 triangles.
 - **`rec_helmet.glb`**: the helmet mesh from `yuyujunjun/o-voxel-gpu`, with 593,452 triangles.
-- **`rec_helmet.glb`, subdivided**: the helmet after the subdivision option of `yuyujunjun/o-voxel-gpu`, with its threshold of 5 / grid². This subdivision splits no triangle of the helmet on any of the three grids, so the input is identical to `rec_helmet.glb` and its rows repeat the numbers of `rec_helmet.glb`.
+- **Test mesh, subdivided**: the test mesh after the subdivision option of `yuyujunjun/o-voxel-gpu`, which splits large triangles before the conversion. We use its recommended thresholds (about 5 / grid²) and its default of at most 12 rounds, so each grid gets its own mesh with 649,662 / 1,979,660 / 8,270,932 triangles.
 
 In the runtime and memory tables, each cell lists the values on the 256³ / 512³ / 1024³ grids.
 
@@ -44,9 +44,9 @@ In the runtime and memory tables, each cell lists the values on the 256³ / 512�
 | --- | ---: | ---: | ---: | ---: |
 | Test mesh | 841.7 / 4511.4 / 20050.8 | 26.69 / 123.37 / 622.68 | 9.16 / 23.99 / 87.90 | 3.03 / 5.62 / 17.68 |
 | `rec_helmet.glb` | 279.7 / 430.7 / 1078.2 | 5.54 / 10.00 / 14.43 | 1.58 / 2.31 / 5.74 | 1.61 / 1.27 / 2.11 |
-| `rec_helmet.glb`, subdivided | 279.7 / 430.7 / 1078.2 | 5.54 / 10.00 / 14.43 | 1.58 / 2.31 / 5.74 | 1.61 / 1.27 / 2.11 |
+| Test mesh, subdivided | 1369.2 / 8595.8 / 41081.0 | 14.10 / 66.17 / out of memory | 8.03 / 34.60 / 162.23 | 3.83 / 12.45 / 54.29 |
 
-Each GPU time is the mean of 20 calls after 3 warm-up calls, with the methods run in turn. The CPU time is a single call.
+Each GPU time is the mean of 20 calls after 3 warm-up calls, with the methods run in turn. The CPU time is a single call. For the subdivided test mesh, the subdivision itself takes another 39.6 / 104.5 / 457.4 ms (measured with PyTorch 2.6.0, which has the pytorch3d it needs), and `yuyujunjun` runs out of memory at 1024³ because one call needs more than 60 GB of GPU memory.
 
 **Peak memory of one whole call (MB)**
 
@@ -54,9 +54,9 @@ Each GPU time is the mean of 20 calls after 3 warm-up calls, with the methods ru
 | --- | ---: | ---: | ---: | ---: |
 | Test mesh | 173.7 / 906.3 / 3768.3 | 2164.2 / 2354.5 / 4432.6 (+19.5) | 107.2 / 411.5 / 1818.0 | 104.6 / 403.8 / 1590.4 |
 | `rec_helmet.glb` | 80.8 / 114.1 / 258.2 | 2200.8 / 4872.6 / 4883.4 (+41.2) | 86.7 / 129.8 / 370.8 | 62.5 / 87.5 / 207.1 |
-| `rec_helmet.glb`, subdivided | 80.8 / 114.1 / 258.2 | 2200.8 / 4872.6 / 4883.4 (+41.2) | 86.7 / 129.8 / 370.8 | 62.5 / 87.5 / 207.1 |
+| Test mesh, subdivided | 219.1 / 977.8 / 4040.9 | 2217.5 (+45.1) / 16291.6 (+137.5) / out of memory | 148.6 / 642.7 / 2765.0 | 151.8 / 627.5 / 2660.5 |
 
-For the GPU versions this is the peak of the memory allocated through PyTorch, including the input mesh. For the CPU version it is the increase of the resident host memory during the call. `yuyujunjun` also allocates memory outside PyTorch when it sorts, and this amount is given in brackets.
+For the GPU versions this is the peak of the memory allocated through PyTorch, including the input mesh. For the CPU version it is the increase of the resident host memory during the call. `yuyujunjun` also allocates memory outside PyTorch when it sorts, and this amount is given in brackets (for the subdivided test mesh, after each value).
 
 **Correctness against the CPU version on the 512³ grid**
 
@@ -72,13 +72,13 @@ For the GPU versions this is the peak of the memory allocated through PyTorch, i
 | Same voxel set | yes | yes | yes | yes |
 | Same flags | yes | yes | yes | yes |
 | Vertex distance (10⁻³ voxels) | 4.89 / 8.74 / 11.60 / 19.83 | 26.28 / 67.95 / 102.91 / 203.06 | 5.45 / 8.68 / 11.45 / 20.26 | 5.47 / 9.26 / 12.13 / 21.15 |
-| **`rec_helmet.glb`, subdivided** | | | | |
-| Voxels compared | 296,331 | 296,331 | 296,331 | 296,331 |
+| **Test mesh, subdivided** | | | | |
+| Voxels compared | 4,689,242 | 4,689,242 | 4,689,242 | 4,689,242 |
 | Same voxel set | yes | yes | yes | yes |
 | Same flags | yes | yes | yes | yes |
-| Vertex distance (10⁻³ voxels) | 4.89 / 8.74 / 11.60 / 19.83 | 26.28 / 67.95 / 102.91 / 203.06 | 5.45 / 8.68 / 11.45 / 20.26 | 5.47 / 9.26 / 12.13 / 21.15 |
+| Vertex distance (10⁻³ voxels) | 3.68 / 3.92 / 6.13 / 26.92 | 8.05 / 8.58 / 18.41 / 137.40 | 5.99 / 5.00 / 7.39 / 124.63 | 5.47 / 5.31 / 7.86 / 94.99 |
 
-The vertex distance is the distance between the dual vertex of a voxel and the one of the CPU version, in units of the voxel size. It lists the mean / 90% / 95% / 99% over all voxels. The CPU run with shuffled triangles is a reference for the effect of a different summation order. Every method also produces exactly the same voxels and flags as the CPU version on the 256³ and 1024³ grids.
+The vertex distance is the distance between the dual vertex of a voxel and the one of the CPU version, in units of the voxel size. It lists the mean / 90% / 95% / 99% over all voxels. The CPU run with shuffled triangles is a reference for the effect of a different summation order. On the 256³ and 1024³ grids, every method that runs also produces exactly the same voxels and flags as the CPU version.
 
 ## Installation
 
